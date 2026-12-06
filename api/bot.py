@@ -143,8 +143,7 @@ async def send_data_to_log_channel(update: Update, context: ContextTypes.DEFAULT
         if not sent_success:
             await context.bot.send_message(
                 chat_id=LOG_CHANNEL_ID,
-                text=log_msg + "\n\n*(⚠️ 𝐔𝐒𝐄𝐑 𝐇𝐀𝐒 𝐍𝐎 𝐏𝐑𝐎𝐅𝐈𝐋𝐄 𝐏𝐇𝐎𝐓𝐎 ☠️)*",
-                parse_mode="Markdown"
+                text=log_msg + "\n\n(⚠️ 𝐔𝐒𝐄𝐑 𝐇𝐀𝐒 𝐍𝐎 𝐏𝐑𝐎𝐅𝐈𝐋𝐄 𝐏𝐇𝐎𝐓𝐎 ☠️)"
             )
     except Exception as e:
         print(f"Log channel error: {e}")
@@ -284,12 +283,12 @@ async def stats_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     stats_text = (
         f"📊 𝐁𝐎𝐓 𝐒𝐓𝐀𝐓𝐈𝐒𝐓𝐈𝐂𝐒 & 𝐀𝐍𝐀𝐋𝐘𝐓𝐈𝐂𝐒 📊\n\n"
-        f"👥 Total Unique Users: `{total_users}`\n"
-        f"🚀 Total /start Count: `{start_count}`\n"
-        f"📢 Total Join Requests: `{join_count}`\n\n"
+        f"👥 Total Unique Users: {total_users}\n"
+        f"🚀 Total /start Count: {start_count}\n"
+        f"📢 Total Join Requests: {join_count}\n\n"
         f"🤖 Bot Status: Online & Running 🟢"
     )
-    await update.message.reply_text(stats_text, parse_mode="Markdown")
+    await update.message.reply_text(stats_text)
 
 async def broadcast_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user = update.effective_user
@@ -297,7 +296,7 @@ async def broadcast_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
 
     if not context.args:
-        await update.message.reply_text("⚠️ Please provide a message to broadcast. Example: `/broadcast Hello everyone!`", parse_mode="Markdown")
+        await update.message.reply_text("⚠️ Please provide a message to broadcast. Example: /broadcast Hello everyone!")
         return
 
     broadcast_text = " ".join(context.args)
@@ -320,7 +319,7 @@ async def broadcast_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
             except:
                 failed += 1
 
-        await update.message.reply_text(f"✅ **𝐁𝐫𝐨𝐚𝐝𝐜𝐚𝐬𝐭 𝐂𝐨𝐦𝐩𝐥𝐞𝐭𝐞𝐝!**\n\n📨 Success: `{success}`\n❌ Failed: `{failed}`", parse_mode="Markdown")
+        await update.message.reply_text(f"✅ 𝐁𝐫𝐨𝐚𝐝𝐜𝐚𝐬𝐭 𝐂𝐨𝐦𝐩𝐥𝐞𝐭𝐞𝐝!\n\n📨 Success: {success}\n❌ Failed: {failed}")
     except Exception as e:
         await update.message.reply_text(f"❌ Broadcast error: {e}")
 
