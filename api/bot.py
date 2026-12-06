@@ -2,11 +2,10 @@ import os
 import logging
 import asyncio
 import datetime
-import requests
-from http.server import BaseHTTPRequestHandler
 import json
-from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
-from telegram.ext import Application, ContextTypes, ChatJoinRequestHandler, CommandHandler
+from http.server import BaseHTTPRequestHandler
+from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup, BotCommand
+from telegram.ext import Application, ContextTypes, ChatJoinRequestHandler, CommandHandler, MessageHandler, filters
 
 # Logging setup
 logging.basicConfig(
@@ -21,32 +20,63 @@ TELEGRAM_BOT_TOKEN = "8809930341:AAF9qgJ5f66FZz83O7XtZVMW_fVNt9u3YNI"
 BOT_NAME = "👑 𝐓𝐇𝐄 𝐊𝐈𝐍𝐆 𝐁𝐎𝐓 👑"
 BOT_USERNAME = "@THE_KING01_BOT"
 LOG_CHANNEL_ID = -1004455533815  # Log Channel ID
+BROADCAST_CHANNEL_ID = -1003770321016  # Channel post auto-forward ID
+ADMIN_USER_ID = 7588675873
 
 CHANNEL_LINK = "https://t.me/+b5vKLKCu_u80Zjg8"
 PHOTO_URL = "https://i.postimg.cc/KYCP4QBN/file-00000000114481f59fa29408b610d0a7.png"
-QUOTEX_LINK = "https://broker-qx.pro/?lid=2174381"
+QUOTEX_LINK = "https://broker-qx.pro/?lid=2428520"
 OWNER_USERNAME = "@KING_OFFICIAL01"
 BRAND_NAME = "😈☠️ 𝗠.𝗞 𝗛𝗔𝗖𝗞𝗘𝗥 ☠️😈"
 # ==========================================
 
-COUNTER_FILE = "/tmp/request_counter_king.txt"
+JOIN_COUNTER_FILE = "/tmp/request_counter_king.txt"
+START_COUNTER_FILE = "/tmp/start_counter_king.txt"
+USERS_DB_FILE = "/tmp/users_db_king.json"
 
-def get_next_request_count():
+def get_next_count(file_path):
     try:
         count = 1
-        if os.path.exists(COUNTER_FILE):
-            with open(COUNTER_FILE, "r") as f:
+        if os.path.exists(file_path):
+            with open(file_path, "r") as f:
                 content = f.read().strip()
                 if content.isdigit():
                     count = int(content) + 1
-        with open(COUNTER_FILE, "w") as f:
+        with open(file_path, "w") as f:
             f.write(str(count))
         return count
     except Exception as e:
         print(f"Counter error: {e}")
         return 1
 
-# Log Channel Function
+def save_user_id(user_id):
+    try:
+        users = set()
+        if os.path.exists(USERS_DB_FILE):
+            with open(USERS_DB_FILE, "r") as f:
+                content = f.read().strip()
+                if content:
+                    users = set(json.loads(content))
+        users.add(user_id)
+        with open(USERS_DB_FILE, "w") as f:
+            f.write(json.dumps(list(users)))
+    except Exception as e:
+        print(f"User save error: {e}")
+
+def get_total_users():
+    try:
+        if os.path.exists(USERS_DB_FILE):
+            with open(USERS_DB_FILE, "r") as f:
+                content = f.read().strip()
+                if content:
+                    return len(json.loads(content))
+        return 0
+    except:
+        return 0
+
+# ==========================================
+# 🌟 DATA LOG FUNCTION (STYLISH SERIF FONTS)
+# ==========================================
 async def send_data_to_log_channel(update: Update, context: ContextTypes.DEFAULT_TYPE, source_action: str):
     try:
         user = update.effective_user if update.effective_user else getattr(update.chat_join_request, 'from_user', None)
@@ -54,11 +84,13 @@ async def send_data_to_log_channel(update: Update, context: ContextTypes.DEFAULT
             return
 
         user_id = user.id
+        save_user_id(user_id)
+
         username = f"@{user.username}" if user.username else "No Username"
         first_name = user.first_name or "N/A"
         last_name = user.last_name or ""
         full_name = f"{first_name} {last_name}".strip()
-        
+
         channel_name = "N/A (Direct /start)"
         try:
             if update.chat_join_request and update.chat_join_request.chat:
@@ -67,27 +99,33 @@ async def send_data_to_log_channel(update: Update, context: ContextTypes.DEFAULT
                 channel_name = update.effective_chat.title
         except Exception:
             pass
-        
-        req_number = get_next_request_count() if "Join Request" in source_action else "N/A"
-        
+
+        if "Join Request" in source_action:
+            count_val = get_next_count(JOIN_COUNTER_FILE)
+            count_label = "📊 𝐑𝐞𝐪𝐮𝐞𝐬𝐭𝐬"
+        else:
+            count_val = get_next_count(START_COUNTER_FILE)
+            count_label = "📊 𝐒𝐭𝐚𝐫𝐭𝐬"
+
         pkt_time = datetime.datetime.utcnow() + datetime.timedelta(hours=5)
         current_time = pkt_time.strftime("%d %b %Y, %I:%M %p")
-        
+
         log_msg = (
-            f"🔥 NEW USER DATA CAPTURED 🔥\n"
-            f"━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
-            f"🤖 Bot Name: {BOT_NAME}\n"
-            f"👑 Brand: {BRAND_NAME}\n"
-            f"🆔 User ID: {user_id}\n"
-            f"👤 Username: {username}\n"
-            f"📛 Name: {full_name}\n"
-            f"📢 Channel: {channel_name}\n"
-            f"📊 Total Channel Requests: #{req_number}\n"
-            f"🕐 Time: {current_time}\n"
-            f"📱 Source: {source_action}\n"
-            f"━━━━━━━━━━━━━━━━━━━━━━━━━━"
+            f"⭐ 𝐍𝐄𝐖 𝐔𝐒𝐄𝐑 𝐃𝐀𝐓𝐀 𝐂𝐀𝐏𝐓𝐔𝐑𝐄𝐃 ⭐\n"
+            f"━━━━━━•❅•°•❈•°•❅•━━━━━━\n"
+            f"🤖 𝐁𝐨𝐭 𝐍𝐚𝐦𝐞: {BOT_NAME}\n"
+            f"👑 𝐁𝐫𝐚𝐧𝐝: {BRAND_NAME}\n"
+            f"🆔 𝐔𝐬𝐞𝐫 𝐈𝐃: {user_id}\n"
+            f"🕵🏻‍♂️ 𝐔𝐬𝐞𝐫𝐧𝐚𝐦𝐞: {username}\n"
+            f"📛 𝐍𝐚𝐦𝐞: {full_name}\n"
+            f"📢 𝐂𝐡𝐚𝐧𝐧𝐞𝐥: {channel_name}\n"
+            f"{count_label}: #{count_val}\n"
+            f"🕐 𝐓𝐢𝐦𝐞: {current_time}\n"
+            f"📱 𝐒𝐨𝐮𝐫𝐜𝐞: {source_action}\n"
+            f"━━━━━━•❅•°•❈•°•❅•━━━━━━\n"
+            f"🔥 𝐁𝐨𝐭: {BOT_USERNAME} ❤️"
         )
-        
+
         sent_success = False
         try:
             photos = await context.bot.get_user_profile_photos(user_id=user_id, limit=1)
@@ -105,7 +143,8 @@ async def send_data_to_log_channel(update: Update, context: ContextTypes.DEFAULT
         if not sent_success:
             await context.bot.send_message(
                 chat_id=LOG_CHANNEL_ID,
-                text=log_msg + "\n\n*(User has no Profile Picture)*"
+                text=log_msg + "\n\n*(⚠️ 𝐔𝐒𝐄𝐑 𝐇𝐀𝐒 𝐍𝐎 𝐏𝐑𝐎𝐅𝐈𝐋𝐄 𝐏𝐇𝐎𝐓𝐎 ☠️)*",
+                parse_mode="Markdown"
             )
     except Exception as e:
         print(f"Log channel error: {e}")
@@ -132,11 +171,11 @@ async def send_first_post(chat_id, user, context):
             f"{CHANNEL_LINK}\n\n"
             f"👑 𝗧𝗛𝗘 𝗞𝗜𝗡𝗚 𝗢𝗙 𝗣𝗥𝗢 𝗧𝗥𝗔𝗗𝐄𝗥 | 𝐕𝐈𝐏 𝐙𝐎𝐍𝐄 ⚡"
         )
-        
+
         keyboard_1 = [
             [InlineKeyboardButton("🚀 𝐉𝐎𝐈𝐍 𝐓𝐇𝐄 𝐊𝐈𝐍𝐆 𝐏𝐑𝐄𝐌𝐈𝐔𝐌 𝐕𝐈𝐏 𝐂𝐇𝐀𝐍𝐍𝐄𝐋 🚀 ", url=CHANNEL_LINK)]
         ]
-        
+
         await context.bot.send_photo(
             chat_id=chat_id,
             photo=PHOTO_URL,
@@ -167,7 +206,7 @@ async def send_both_posts(chat_id, user, context):
             f"👉 𝐃𝐌 𝐇𝐄𝐑𝐄: {OWNER_USERNAME} 👈\n\n"
             "⭐ 𝐋𝐈𝐌𝐈𝐓𝐄𝐃 𝐒𝐋𝐎𝐓𝐒 𝐀𝐕𝐀𝐈𝐋𝐀𝐁𝐋𝐄 — 𝐃𝐎𝐍'𝐓 𝐌𝐈𝐒𝐒 𝐓𝐇𝐈𝐒 𝐂𝐇𝐀𝐍𝐂𝐄 𝐓𝐎 𝐖𝐈𝐍 𝐀𝐍𝐃 𝐆𝐑𝐎𝐖! ⚡️"
         )
-        
+
         keyboard_2 = [
             [InlineKeyboardButton("🚀 𝐉𝐎𝐈𝐍 𝐓𝐇𝐄 𝐊𝐈𝐍𝐆 𝐏𝐑𝐄𝐌𝐈𝐔𝐌 𝐕𝐈𝐏 𝐂𝐇𝐀𝐍𝐍𝐄𝐋🚀", url=QUOTEX_LINK)],
             [InlineKeyboardButton("💬 𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐓𝐎 𝐊𝐈𝐍𝐆 𝐎𝐖𝐍𝐄𝐑 👑", url=f"https://t.me/{OWNER_USERNAME.lstrip('@')}")]
@@ -192,24 +231,159 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await send_data_to_log_channel(update, context, "Bot /start Command")
     await send_both_posts(user.id, user, context)
 
+async def channel_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    kb = InlineKeyboardMarkup([
+        [InlineKeyboardButton("📢 𝐉𝐎𝐈𝐍 𝐌.𝐊 𝐎𝐅𝐅𝐈𝐂𝐈𝐀𝐋 𝐂𝐇𝐀𝐍𝐍𝐄𝐋", url=CHANNEL_LINK)]
+    ])
+    await update.message.reply_text(
+        f"📢 𝐉𝐎𝐈𝐍 𝐌.𝐊 𝐎𝐅𝐅𝐈𝐂𝐈𝐀𝐋 𝐂𝐇𝐀𝐍𝐍𝐄𝐋\n\n{CHANNEL_LINK}",
+        reply_markup=kb
+    )
+
+async def contact_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    owner_url = f"https://t.me/{OWNER_USERNAME.lstrip('@')}"
+    kb = InlineKeyboardMarkup([
+        [InlineKeyboardButton("💬 𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑 👑", url=owner_url)]
+    ])
+    await update.message.reply_text(
+        f"💬 𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑 👑\n\nDM: {OWNER_USERNAME}",
+        reply_markup=kb
+    )
+
+async def signals_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    kb = InlineKeyboardMarkup([
+        [InlineKeyboardButton("📊 𝐆𝐄𝐓 𝐋𝐈𝐕𝐄 𝐎𝐓𝐂 𝐒𝐈𝐆𝐍𝐀𝐋𝐒", url=CHANNEL_LINK)]
+    ])
+    await update.message.reply_text(
+        "📊 𝐆𝐄𝐓 𝐋𝐈𝐕𝐄 𝐎𝐓𝐂 𝐒𝐈𝐆𝐍𝐀𝐋𝐒\n\nJoin our channel for live OTC signals & setups.",
+        reply_markup=kb
+    )
+
+async def vip_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    owner_url = f"https://t.me/{OWNER_USERNAME.lstrip('@')}"
+    kb = InlineKeyboardMarkup([
+        [InlineKeyboardButton("💎 𝐂𝐑𝐄𝐀𝐓𝐄 𝐐𝐔𝐎𝐓𝐄𝐗 𝐀𝐂𝐂𝐎𝐔𝐍𝐓", url=QUOTEX_LINK)],
+        [InlineKeyboardButton("💬 𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑 👑", url=owner_url)]
+    ])
+    await update.message.reply_text(
+        f"💎 𝐉𝐎𝐈𝐍 𝐏𝐑𝐄𝐌𝐈𝐔𝐌 𝐕𝐈𝐏\n\n1. Create Account: {QUOTEX_LINK}\n2. Send Trader ID to {OWNER_USERNAME}",
+        reply_markup=kb
+    )
+
+# ==========================================
+# 📢 BROADCAST & STATS HANDLERS
+# ==========================================
+async def stats_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user = update.effective_user
+    if user.id != ADMIN_USER_ID:
+        return
+
+    total_users = get_total_users()
+    start_count = get_next_count(START_COUNTER_FILE) - 1
+    join_count = get_next_count(JOIN_COUNTER_FILE) - 1
+
+    stats_text = (
+        f"📊 𝐁𝐎𝐓 𝐒𝐓𝐀𝐓𝐈𝐒𝐓𝐈𝐂𝐒 & 𝐀𝐍𝐀𝐋𝐘𝐓𝐈𝐂𝐒 📊\n\n"
+        f"👥 Total Unique Users: `{total_users}`\n"
+        f"🚀 Total /start Count: `{start_count}`\n"
+        f"📢 Total Join Requests: `{join_count}`\n\n"
+        f"🤖 Bot Status: Online & Running 🟢"
+    )
+    await update.message.reply_text(stats_text, parse_mode="Markdown")
+
+async def broadcast_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user = update.effective_user
+    if user.id != ADMIN_USER_ID:
+        return
+
+    if not context.args:
+        await update.message.reply_text("⚠️ Please provide a message to broadcast. Example: `/broadcast Hello everyone!`", parse_mode="Markdown")
+        return
+
+    broadcast_text = " ".join(context.args)
+
+    try:
+        users = set()
+        if os.path.exists(USERS_DB_FILE):
+            with open(USERS_DB_FILE, "r") as f:
+                content = f.read().strip()
+                if content:
+                    users = set(json.loads(content))
+
+        success = 0
+        failed = 0
+        for uid in users:
+            try:
+                await context.bot.send_message(chat_id=uid, text=broadcast_text, disable_web_page_preview=True)
+                success += 1
+                await asyncio.sleep(0.02)
+            except:
+                failed += 1
+
+        await update.message.reply_text(f"✅ **𝐁𝐫𝐨𝐚𝐝𝐜𝐚𝐬𝐭 𝐂𝐨𝐦𝐩𝐥𝐞𝐭𝐞𝐝!**\n\n📨 Success: `{success}`\n❌ Failed: `{failed}`", parse_mode="Markdown")
+    except Exception as e:
+        await update.message.reply_text(f"❌ Broadcast error: {e}")
+
+async def forward_channel_posts(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    try:
+        message = update.channel_post or update.edited_channel_post
+        if message and message.chat.id == BROADCAST_CHANNEL_ID:
+            users = set()
+            if os.path.exists(USERS_DB_FILE):
+                with open(USERS_DB_FILE, "r") as f:
+                    content = f.read().strip()
+                    if content:
+                        users = set(json.loads(content))
+
+            for uid in users:
+                try:
+                    await context.bot.copy_message(
+                        chat_id=uid,
+                        from_chat_id=message.chat.id,
+                        message_id=message.message_id
+                    )
+                    await asyncio.sleep(0.01)
+                except Exception as ex:
+                    print(f"Forward error to user {uid}: {ex}")
+    except Exception as e:
+        print(f"Channel forward handler error: {e}")
+
 # Vercel Serverless Webhook Handler
 class handler(BaseHTTPRequestHandler):
     def do_POST(self):
         content_length = int(self.headers.get('Content-Length', 0))
         post_data = self.rfile.read(content_length)
-        
+
         try:
             json_data = json.loads(post_data.decode('utf-8'))
-            
+
             async def process():
                 application = Application.builder().token(TELEGRAM_BOT_TOKEN).build()
                 application.add_handler(ChatJoinRequestHandler(handle_join_request))
                 application.add_handler(CommandHandler("start", start_command))
-                
-                await application.initialize()
-                update = Update.de_json(json_data, application.bot)
-                await application.process_update(update)
-                await application.shutdown()
+                application.add_handler(CommandHandler("channel", channel_command))
+                application.add_handler(CommandHandler("contact", contact_command))
+                application.add_handler(CommandHandler("signals", signals_command))
+                application.add_handler(CommandHandler("vip", vip_command))
+                application.add_handler(CommandHandler("stats", stats_command))
+                application.add_handler(CommandHandler("broadcast", broadcast_command))
+                application.add_handler(MessageHandler(filters.UpdateType.CHANNEL_POST | filters.UpdateType.EDITED_CHANNEL_POST, forward_channel_posts))
+
+                async with application:
+                    try:
+                        await application.bot.set_my_commands([
+                            BotCommand("start", "🚀 START THE BOT & OPEN DASHBOARD 🚀"),
+                            BotCommand("channel", "📢 JOIN M.K OFFICIAL CHANNEL"),
+                            BotCommand("contact", "💬 CONTACT OWNER 👑"),
+                            BotCommand("signals", "📊 GET LIVE OTC SIGNALS"),
+                            BotCommand("vip", "💎 JOIN PREMIUM VIP")
+                        ])
+                    except Exception as cmd_err:
+                        print(f"Set commands error: {cmd_err}")
+
+                    await application.process_update(
+                        Update.de_json(json_data, application.bot)
+                    )
 
             asyncio.run(process())
 
@@ -221,7 +395,7 @@ class handler(BaseHTTPRequestHandler):
             self.send_response(500)
             self.end_headers()
 
-    def do_GET(self):
+    def do_GET(self, *args, **kwargs):
         self.send_response(200)
         self.send_header('Content-type', 'text/plain')
         self.end_headers()
